@@ -17,6 +17,16 @@ classification_models = {
     "random_forest": load("models/classification_random_forest.joblib"),
     "svm": load("models/classification_svm.joblib"),
     "naive_bayes": load("models/classification_naive_bayes.joblib"),
+    "knn": load("models/classification_knn.joblib"),
+}
+kmeans_model = load("models/kmeans_model.joblib")
+
+cluster_names = {
+    0: "Premium cars (very high price)",
+    1: "Older, high-kilometer cars",
+    2: "Low-priced budget vehicles",
+    3: "Older mid-range cars",
+    4: "Newer mainstream cars",
 }
 
 
@@ -61,7 +71,10 @@ def predict_classification(car: CarDetails):
     category = model.predict(make_input(car))[0]
     return {"predicted_price_category": str(category),
             "algorithm": car.algorithm}
-
+@app.post("/cluster")
+def cluster_car(car: CarDetails):
+    cluster = int(kmeans_model.predict(make_input(car))[0])
+    return {"cluster": cluster, "group": cluster_names[cluster], "algorithm": "kmeans"}
 
 @app.get("/")
 def home():

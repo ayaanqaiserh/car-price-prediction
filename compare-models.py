@@ -205,3 +205,51 @@ print("Multinomial Naive Bayes accuracy:", round(accuracy_score(y_cat_test, mnb_
 print(classification_report(y_cat_test, mnb_pred, zero_division=0))
 dump(tuned_svc, "models/classification_svm.joblib")
 print("Saved the tuned SVM classifier to the models folder")
+
+from sklearn.neighbors import KNeighborsClassifier
+
+print("--- KNN: trying different k ---")
+for k in [1, 3, 5, 7, 9, 11]:
+    knn_try = Pipeline([
+        ("prep", make_scaled_preprocessor()),
+        ("model", KNeighborsClassifier(n_neighbors=k)),
+    ])
+    score = cross_val_score(knn_try, X_train, y_cat_train, cv=5).mean()
+    print("k =", k, "->", round(score, 3))
+
+    knn = Pipeline([
+    ("prep", make_scaled_preprocessor()),
+    ("model", KNeighborsClassifier(n_neighbors=3)),
+])
+knn.fit(X_train, y_cat_train)
+knn_pred = knn.predict(X_test)
+print("KNN accuracy:", round(accuracy_score(y_cat_test, knn_pred), 3))
+print(classification_report(y_cat_test, knn_pred, zero_division=0))
+
+dump(knn, "models/classification_knn.joblib")
+print("Saved the KNN classifier to the models folder")
+
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+
+X_all_prepared = make_scaled_preprocessor().fit_transform(X)
+
+print("--- K-Means: trying different k ---")
+for k in [2, 3, 4, 5, 6]:
+    km = KMeans(n_clusters=k, n_init=10, random_state=42)
+    labels = km.fit_predict(X_all_prepared)
+    print("k =", k, "inertia =", round(km.inertia_, 1),
+          "silhouette =", round(silhouette_score(X_all_prepared, labels), 3))
+
+    kmeans = Pipeline([
+    ("prep", make_scaled_preprocessor()),
+    ("model", KMeans(n_clusters=5, n_init=10, random_state=42)),
+])
+kmeans.fit(X)
+
+data["Cluster"] = kmeans.predict(X)
+print(data.groupby("Cluster")[["Selling_Price", "Present_Price", "Year", "Kms_Driven"]].mean().round(1))
+print(data["Cluster"].value_counts().sort_index())
+
+dump(kmeans, "models/kmeans_model.joblib")
+print("Saved the K-Means model to the models folder")

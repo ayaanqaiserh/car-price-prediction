@@ -9,49 +9,18 @@
   <h1>Car Price Prediction</h1>
   <p>Pick an algorithm, enter the car details, and click the button.</p>
 
-  <h2>Predict selling price</h2>
-  <form id="regression-form">
+  <form id="algo-form">
     <label>Algorithm:
-      <select name="algorithm">
-        <option value="random_forest">Random Forest</option>
-        <option value="linear_regression">Linear Regression</option>
-        <option value="decision_tree">Decision Tree</option>
-        <option value="svm">SVM</option>
+      <select name="algorithm" id="algorithm">
+        <option value="decision_tree">Decision Tree (classification)</option>
+        <option value="naive_bayes">Naive Bayes (classification)</option>
+        <option value="knn">KNN (classification)</option>
+        <option value="svm">SVM (classification)</option>
+        <option value="kmeans">K-Means (clustering)</option>
       </select>
     </label><br>
-    <label>Year: <input name="Year" type="number" value="2014" required></label><br>
-    <label>Present price: <input name="Present_Price" type="number" step="any" value="5.59" required></label><br>
-    <label>Kilometers driven: <input name="Kms_Driven" type="number" value="27000" required></label><br>
-    <label>Fuel type:
-      <select name="Fuel_Type">
-        <option>Petrol</option><option>Diesel</option><option>CNG</option>
-      </select>
-    </label><br>
-    <label>Seller type:
-      <select name="Seller_Type">
-        <option>Dealer</option><option>Individual</option>
-      </select>
-    </label><br>
-    <label>Transmission:
-      <select name="Transmission">
-        <option>Manual</option><option>Automatic</option>
-      </select>
-    </label><br>
-    <label>Previous owners: <input name="Owner" type="number" value="0" required></label><br>
-    <button type="submit">Predict selling price</button>
-  </form>
-  <p id="regression-result"></p>
+    <p id="algo-note"></p>
 
-  <h2>Predict price category</h2>
-  <form id="classification-form">
-    <label>Algorithm:
-      <select name="algorithm">
-        <option value="random_forest">Random Forest</option>
-        <option value="decision_tree">Decision Tree</option>
-        <option value="svm">SVM</option>
-        <option value="naive_bayes">Naive Bayes</option>
-      </select>
-    </label><br>
     <label>Year: <input name="Year" type="number" value="2014" required></label><br>
     <label>Present price: <input name="Present_Price" type="number" step="any" value="5.59" required></label><br>
     <label>Kilometers driven: <input name="Kms_Driven" type="number" value="27000" required></label><br>
@@ -71,12 +40,29 @@
       </select>
     </label><br>
     <label>Previous owners: <input name="Owner" type="number" value="0" required></label><br>
-    <button type="submit">Predict price category</button>
+    <button type="submit">Run algorithm</button>
   </form>
-  <p id="classification-result"></p>
+
+  <h2>Result</h2>
+  <p id="result">Nothing yet.</p>
 
   <script>
-    function formDataToCar(form) {
+    const form = document.getElementById("algo-form");
+    const result = document.getElementById("result");
+    const note = document.getElementById("algo-note");
+    const picker = document.getElementById("algorithm");
+
+    function showNote() {
+      if (picker.value === "kmeans") {
+        note.textContent = "Clustering: puts the car in a group of similar cars.";
+      } else {
+        note.textContent = "Classification: predicts the price category (Low, Medium, High or Very High).";
+      }
+    }
+    picker.addEventListener("change", showNote);
+    showNote();
+
+    function formToCar() {
       const values = new FormData(form);
       return {
         Year: Number(values.get("Year")),
@@ -90,41 +76,36 @@
       };
     }
 
-    function sendPrediction(formId, endpoint, resultId, resultKey, label) {
-      const form = document.getElementById(formId);
-      const result = document.getElementById(resultId);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      result.textContent = "Calculating...";
+      const car = formToCar();
+      const endpoint = car.algorithm === "kmeans" ? "/cluster" : "/predict/classification";
 
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        result.textContent = "Calculating...";
-
-        try {
-          const response = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(formDataToCar(form))
-          });
-
-          const data = await response.json();
-          if (!response.ok) {
-            const message = typeof data.detail === "string"
-              ? data.detail
-              : "Please check the values you entered.";
-            throw new Error(message);
-          }
-
-          result.textContent = label + data[resultKey] + " (" + data.algorithm + ")";
-        } catch (error) {
-          result.textContent = "Error: " + error.message;
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(car)
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          const message = typeof data.detail === "string"
+            ? data.detail
+            : "Please check the values you entered.";
+          throw new Error(message);
         }
-      });
-    }
 
-    sendPrediction("regression-form", "/predict/regression",
-      "regression-result", "predicted_selling_price", "Predicted selling price: ");
-
-    sendPrediction("classification-form", "/predict/classification",
-      "classification-result", "predicted_price_category", "Predicted price category: ");
+        if (car.algorithm === "kmeans") {
+          result.textContent = "Car group: " + data.group + " (K-Means)";
+        } else {
+          result.textContent = "Predicted price category: " +
+            data.predicted_price_category + " (" + data.algorithm + ")";
+        }
+      } catch (error) {
+        result.textContent = "Error: " + error.message;
+      }
+    });
   </script>
 </body>
 </html>
